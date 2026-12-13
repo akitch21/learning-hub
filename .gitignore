@@ -6,3 +6,12 @@ env/
 # Python cache
 __pycache__/
 *.py[cod]
+
+# Runtime data / secrets (never commit)
+*.db
+*.db-wal
+*.db-shm
+.storage_secret
+.nicegui/
+*.bundle
+.env

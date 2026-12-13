@@ -1,8 +1,16 @@
 # main.py
+import logging
 import os
 import secrets
 import sys
+import time
 from pathlib import Path
+
+# 日付の判定（今日の学習時間など）を日本時間で行う。サーバー（Railway など）は UTC で動くことが多いため。
+# 環境変数 TZ で上書きできる。Windows には time.tzset が無いので、ローカルでは OS の設定がそのまま使われる。
+os.environ.setdefault('TZ', 'Asia/Tokyo')
+if hasattr(time, 'tzset'):
+    time.tzset()
 
 # プロジェクトルート（db パッケージがある場所）と src を import パスに追加
 SRC_DIR = Path(__file__).resolve().parent
@@ -10,6 +18,13 @@ ROOT_DIR = SRC_DIR.parent
 for p in (str(ROOT_DIR), str(SRC_DIR)):
     if p not in sys.path:
         sys.path.insert(0, p)
+
+# 本番環境（Railway など、PORT が渡される環境）かどうか
+IS_PRODUCTION = 'PORT' in os.environ or 'RAILWAY_ENVIRONMENT' in os.environ
+
+# ログイン状態などの保存先。未指定なら DB と同じフォルダ（STUDY_APP_DB を Volume に置けば一緒に永続化される）
+if 'NICEGUI_STORAGE_PATH' not in os.environ and os.environ.get('STUDY_APP_DB'):
+    os.environ['NICEGUI_STORAGE_PATH'] = str(Path(os.environ['STUDY_APP_DB']).resolve().parent / '.nicegui')
 
 from nicegui import ui  # noqa: E402
 from db.schema import init_db  # noqa: E402
@@ -37,6 +52,12 @@ def _load_storage_secret() -> str:
         return env_secret
     from db.connection import DB_DIR
 
+    if IS_PRODUCTION:
+        logging.warning(
+            '環境変数 STUDY_APP_SECRET が未設定です。%s に秘密鍵を保存します（Volume 上でないと再デプロイで全員ログアウトされます）',
+            DB_DIR,
+        )
+
     secret_file = DB_DIR / '.storage_secret'
     if secret_file.exists():
         saved = secret_file.read_text(encoding='utf-8').strip()
@@ -53,4 +74,9 @@ if __name__ in {'__main__', '__mp_main__'}:
     ui.run(
         title='学習アプリ',
         storage_secret=_load_storage_secret(),
+        # Railway は PORT を渡し、外部から 0.0.0.0 で受ける必要がある。ローカルでは従来どおり 127.0.0.1:8080
+        host=os.environ.get('HOST') or ('0.0.0.0' if IS_PRODUCTION else '127.0.0.1'),
+        port=int(os.environ.get('PORT') or 8080),
+        reload=not IS_PRODUCTION,
+        show=not IS_PRODUCTION,
     )
