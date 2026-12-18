@@ -125,11 +125,19 @@ document.addEventListener('click', (event) => {
 '''
 
 
+def render_markdown(content: str, extras: list[str] | None = None) -> str:
+    """教材表示と見出し抽出で同じ Markdown 拡張を使う。"""
+    # NiceGUI 4.2.0 の prepare_content は、キャッシュ可能な (拡張名, 設定) の
+    # frozenset を受け取る。文字列を渡すと markdown2 が拡張名を1文字ずつ解釈する。
+    frozen_extras = frozenset((extra, None) for extra in (MARKDOWN_EXTRAS if extras is None else extras))
+    return add_heading_ids(prepare_content(prepare_markdown(content), frozen_extras))
+
+
 class MarkdownView(ui.markdown):
     """Mermaid 図・GitHub 形式の注記・目次リンクに対応した Markdown 表示。"""
 
     def _handle_content_change(self, content: str) -> None:
-        rendered = add_heading_ids(prepare_content(prepare_markdown(content), extras=' '.join(self.extras)))
+        rendered = render_markdown(content, list(self.extras))
         if callable(self._sanitize):
             rendered = self._sanitize(rendered)
         if self._props.get('innerHTML') != rendered:
