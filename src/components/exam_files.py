@@ -31,9 +31,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import unquote
-from components.markdown_view import MARKDOWN_EXTRAS, add_heading_ids, github_slug, prepare_markdown
+from components.markdown_view import github_slug, render_markdown
 from components.note_files import MARKDOWN_SUFFIXES, NOTE_DIR, read_note, resolve_note_file
-from nicegui.elements.markdown import prepare_content
 
 EXAM_DIR = NOTE_DIR / 'exam'
 
@@ -288,7 +287,7 @@ def material_sections(note_file: str) -> list[dict]:
     cached = _section_cache.get(path.name)
     if cached and cached[0] == sig:
         return cached[1]
-    rendered = add_heading_ids(prepare_content(prepare_markdown(read_note(path).body), ' '.join(MARKDOWN_EXTRAS)))
+    rendered = render_markdown(read_note(path).body)
     sections = [
         {'level': int(level), 'anchor': html.unescape(anchor), 'title': html.unescape(_TAG_RE.sub('', inner)).strip()}
         for level, anchor, inner in _HEADING_HTML_RE.findall(rendered)
